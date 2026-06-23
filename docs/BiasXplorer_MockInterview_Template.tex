@@ -1,0 +1,150 @@
+\documentclass[12pt,a4paper]{article}
+
+% -------------------- Packages --------------------
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{enumitem}
+
+% -------------------- Formatting --------------------
+\setstretch{1.3}
+
+\titleformat{\section}
+  {\bfseries\Large}
+  {\thesection.}
+  {0.5em}
+  {}
+
+\titleformat{\subsection}
+  {\bfseries}
+  {}
+  {0em}
+  {}
+
+% -------------------- Document --------------------
+\begin{document}
+
+\begin{center}
+    {\Large \textbf{Tata Elxsi – Project-Based Mock Interviews}}\\[0.3cm]
+    {\large \textbf{Template – 2027 Batch (CS, IS, AI\&DS, CS(AI\&ML))}}
+\end{center}
+
+\vspace{0.5cm}
+
+\noindent
+\textbf{Project Title:} \underline{BiasXplorer-Mini} \\[0.3cm]
+\textbf{Candidate Name:} \underline{\hspace{8cm}} \\[0.3cm]
+\textbf{Domain:} \underline{Machine Learning / Data Engineering} \\[0.3cm]
+\textbf{My Role:} \underline{Developer / Data Scientist} 
+
+\vspace{0.7cm}
+
+% -------------------- Section 1 --------------------
+\section{Project Summary}
+
+\textbf{The Problem:}  \\
+Many ML projects suffer from dataset issues that degrade model fairness and performance — notably class imbalance in categorical targets and skewed continuous features. Teams often lack a lightweight, repeatable workflow to surface, document, and remediate these issues during exploratory analysis.
+
+\vspace{0.2cm}
+
+\textbf{The Solution:}  \\
+BiasXplorer-Mini is a developer-focused toolkit that provides a guided file-based pipeline: Upload, Preview, Select, Preprocess, Detect, Fix, Visualize, and Report. It supports categorical bias remediation (oversample, undersample, SMOTE, reweighting) and continuous skewness correction (log/sqrt/Yeo-Johnson/quantile transforms), producing corrected CSVs and a PDF report for audit.
+
+\vspace{0.2cm}
+
+\textbf{Key Impact:}  \\
+- Provides a reproducible data remediation workflow that produces shareable artifacts (corrected CSVs and PDF reports). \\
+- Enables rapid bias discovery and fixes in demos and pilot projects, reducing time spent on manual preprocessing and ad-hoc scripts. 
+
+% -------------------- Section 2 --------------------
+\section{System Architecture}
+
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Client Side:} React + Vite single-page application; components for upload, preview, selection, preprocessing, detection, fixing, visualization, and report generation.
+    \item \textbf{Server Side:} Python Flask app organized with Blueprints (upload, select, preprocess, bias, reports). Business logic implemented in a service layer (FileService, BiasDetectionService, BiasCorrectionService, SkewnessCorrectionService, VisualizationService).
+    \item \textbf{Database:} None — file-based storage on disk under `uploads/`, `corrected/`, and `reports/` for simplicity and developer ergonomics. (Recommend adding metadata DB for production.)
+    \item \textbf{External APIs:} None required; plotting uses Plotly, PDF generation uses ReportLab.
+\end{itemize}
+
+% -------------------- Section 3 --------------------
+\section{Core Tech Stack}
+
+\begin{longtable}{|p{3cm}|p{4cm}|p{6cm}|}
+\hline
+\textbf{Layer} & \textbf{Technology} & \textbf{Reason for Selection} \\
+\hline
+Frontend & React, Vite, axios, react-plotly.js & Fast developer iteration, modern SPA, Plotly integration for visualizations \\
+\hline
+Backend & Python, Flask, flask-smorest, pandas, scikit-learn, imbalanced-learn & Lightweight REST app; rich data stack for analytics and sampling techniques \\
+\hline
+Database / Storage & Local filesystem (`uploads/`, `corrected/`, `reports/`) & Simple reproducible artifacts for demos; easy to inspect and distribute \\
+\hline
+Tools & ReportLab (PDF), python-docx (used elsewhere), pytest (recommended) & PDF reports and potential document automation; testing recommended for reliability \\
+\hline
+\end{longtable}
+
+% -------------------- Section 4 --------------------
+\section{Technical Implementation \& Workflow}
+
+A primary feature: categorical bias detection and sequential correction pipeline.
+
+\begin{enumerate}
+    \item User uploads a CSV/XLSX file via the frontend; backend saves `original_<name>` and creates `working_<name>.csv`.
+    \item Frontend requests a preview; user selects features and classifies columns as categorical or continuous.
+    \item Preprocessing: column-specific strategies are applied sequentially (keep, remove, mean, median, mode), then duplicates are dropped; `working_` is modified in-place.
+    \item Detection: `BiasDetectionService` computes normalized class distributions and labels severity (Low/Moderate/Severe) using ratio thresholds.
+    \item Fix: `BiasCorrectionService` applies chosen method (SMOTE, oversample, undersample, reweight). Sequential fixes use `fixing_` files to chain multiple corrections safely.
+    \item Visualization and Reporting: Plotly visuals returned to frontend and embedded into a PDF produced by `report_routes`.
+\end{enumerate}
+
+% -------------------- Section 5 --------------------
+\section{Critical Engineering Challenges (STAR Method)}
+
+\textbf{Situation:}  \\
+In the pilot, we needed a flexible way to apply multiple sequential bias corrections while preserving an auditable trail of changes and avoiding accidental overwrites of the working dataset.
+
+\vspace{0.2cm}
+
+\textbf{Task:}  \\
+Design a correction workflow that allows repeated operations (e.g., fix `gender` then fix `race`) without losing the original working copy and that provides before/after distributions for verification.
+
+\vspace{0.2cm}
+
+\textbf{Action:}  \\
+- Introduced `fixing_` copy semantics: first fix creates `uploads/fixing_<basename>` from the `working_` file; subsequent fixes operate on that `fixing_` file.
+- Centralized correction algorithms into `BiasCorrectionService` and provided metadata (class_weights, categorical_columns) back to the frontend.
+- Added validators (`FileValidator`, `PathValidator`) to ensure safe file access and avoid path traversal.
+
+\vspace{0.2cm}
+
+\textbf{Result:}  \\
+- Achieved a reproducible, auditable correction flow with clear before/after artifacts and reduced manual script complexity for data engineers. The design simplifies stakeholder review via downloadable corrected CSVs and generated PDF reports.
+
+% -------------------- Section 6 --------------------
+\section{Testing \& Quality Assurance}
+
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Unit Testing:} Recommend adding `pytest` tests for `FileService`, `BiasDetectionService`, and `BiasCorrectionService` using small CSV fixtures.
+    \item \textbf{Edge Cases:} Current code includes path and filename validation; tests should cover missing columns, empty datasets, non-numeric columns for numeric transforms, and SMOTENC parameter validation.
+    \item \textbf{Deployment:} Dev instructions use local Python and npm; recommend containerization and a CI pipeline (GitHub Actions) for test runs and linting.
+\end{itemize}
+
+% -------------------- Section 7 --------------------
+\section{Future Scope}
+
+\begin{itemize}[leftmargin=1.5cm]
+    \item Move storage to object storage (S3/MinIO) and store metadata in a database for multi-user support and audit trails.
+    \item Add authentication and per-session file scoping to enable secure, concurrent usage.
+    \item Introduce a job queue (Celery/RQ) for heavy operations and asynchronous report generation.
+\end{itemize}
+
+\vfill
+\begin{center}
+    \textbf{T \& P, SIT} \\
+    Page 2
+\end{center}
+
+\end{document}

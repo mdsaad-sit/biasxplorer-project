@@ -1,0 +1,478 @@
+openapi: 3.0.3
+info:
+  title: BiasXplorer-Mini API
+  version: "0.1.0"
+  description: >-
+    OpenAPI specification derived from backend route implementations.
+servers:
+  - url: http://localhost:5000
+paths:
+  /api/upload:
+    post:
+      summary: Upload dataset file (CSV/XLSX)
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+                - file
+      responses:
+        "200":
+          description: File uploaded and working copy created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  original_file_path:
+                    type: string
+                  working_file_path:
+                    type: string
+                  file_path:
+                    type: string
+  /api/preview:
+    post:
+      summary: Return column names and preview rows for a file
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                file_path:
+                  type: string
+                n_rows:
+                  type: integer
+              required:
+                - file_path
+      responses:
+        "200":
+          description: Preview with columns and missing_counts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  columns:
+                    type: array
+                    items:
+                      type: string
+                  preview:
+                    type: array
+                    items:
+                      type: object
+                  missing_values:
+                    type: object
+                    additionalProperties:
+                      type: integer
+  /api/preprocess:
+    post:
+      summary: Apply per-column missing value strategies and modify working file in-place
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                file_path:
+                  type: string
+                selected_columns:
+                  type: array
+                  items:
+                    type: string
+                fill_strategies:
+                  type: object
+                  additionalProperties:
+                    type: string
+      responses:
+        "200":
+          description: Preprocessing summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  selected_columns_cleaned:
+                    type: array
+                    items:
+                      type: string
+                  fill_actions:
+                    type: object
+                    additionalProperties:
+                      type: string
+                  missing_values:
+                    type: object
+                    additionalProperties:
+                      type: integer
+                  rows_before:
+                    type: integer
+                  rows_with_na_removed:
+                    type: integer
+                  duplicates_removed:
+                    type: integer
+                  rows_after:
+                    type: integer
+                  dataset_shape:
+                    type: array
+                    items:
+                      type: integer
+                  file_path:
+                    type: string
+  /api/column-types:
+    post:
+      summary: Persist column type classifications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                file_path:
+                  type: string
+                categorical:
+                  type: array
+                  items:
+                    type: string
+                continuous:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - file_path
+      responses:
+        "200":
+          description: Column types saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  file_path:
+                    type: string
+                  columns:
+                    type: object
+                    properties:
+                      categorical:
+                        type: array
+                        items:
+                          type: string
+                      continuous:
+                        type: array
+                        items:
+                          type: string
+  /api/features:
+    post:
+      summary: Persist selected features in-memory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                file_path:
+                  type: string
+                selected_features:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - file_path
+                - selected_features
+      responses:
+        "200":
+          description: Features selected
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  selected_features:
+                    type: array
+                    items:
+                      type: string
+                  file_path:
+                    type: string
+  /api/bias/detect:
+    post:
+      summary: Detect categorical imbalance for specified columns
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                file_path:
+                  type: string
+                categorical:
+                  type: array
+                  items:
+                    type: string
+                selected_columns:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - file_path
+      responses:
+        "200":
+          description: Mapping of column -> imbalance stats
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+  /api/bias/fix:
+    post:
+      summary: Apply categorical bias correction
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                file_path:
+                  type: string
+                target_column:
+                  type: string
+                method:
+                  type: string
+                  enum: [oversample, undersample, smote, reweight]
+                threshold:
+                  type: number
+                categorical_columns:
+                  type: array
+                  items:
+                    type: string
+                is_first_fix:
+                  type: boolean
+              required:
+                - file_path
+                - target_column
+                - method
+      responses:
+        "200":
+          description: Correction result with before/after distributions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  method:
+                    type: string
+                  before:
+                    type: object
+                  after:
+                    type: object
+                  file_path:
+                    type: string
+                  working_file_path:
+                    type: string
+                  class_weights:
+                    type: object
+                    additionalProperties:
+                      type: number
+  /api/bias/visualize:
+    post:
+      summary: Generate categorical before/after plot JSON
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                before_path:
+                  type: string
+                after_path:
+                  type: string
+                target_column:
+                  type: string
+              required:
+                - before_path
+                - after_path
+                - target_column
+      responses:
+        "200":
+          description: Plotly JSON for before and after charts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  before_chart:
+                    type: string
+                  after_chart:
+                    type: string
+  /api/skewness/detect:
+    post:
+      summary: Detect skewness in a continuous column
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                filename:
+                  type: string
+                column:
+                  type: string
+                selected_columns:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - filename
+                - column
+      responses:
+        "200":
+          description: Skewness detection result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  column:
+                    type: string
+                  skewness:
+                    type: number
+                  n_nonnull:
+                    type: integer
+                  message:
+                    type: string
+  /api/skewness/fix:
+    post:
+      summary: Apply continuous transformations to reduce skewness
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                filename:
+                  type: string
+                columns:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - filename
+                - columns
+      responses:
+        "200":
+          description: Skewness correction results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  file_path:
+                    type: string
+                  working_file_path:
+                    type: string
+                  transformations:
+                    type: object
+  /api/skewness/visualize:
+    post:
+      summary: Generate continuous distribution plots for before/after
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                before_path:
+                  type: string
+                after_path:
+                  type: string
+                columns:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - before_path
+                - after_path
+                - columns
+      responses:
+        "200":
+          description: Charts per column
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  charts:
+                    type: object
+                    additionalProperties:
+                      type: object
+  /api/reports/generate:
+    post:
+      summary: Generate PDF report embedding charts and summaries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bias_summary:
+                  type: object
+                correction_summary:
+                  type: object
+                visualizations:
+                  type: object
+              required:
+                - bias_summary
+                - correction_summary
+                - visualizations
+      responses:
+        "200":
+          description: Report created; returns download path
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  report_path:
+                    type: string
+  /api/reports/download/{filename}:
+    get:
+      summary: Download generated PDF report
+      parameters:
+        - name: filename
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: PDF binary
+  /api/corrected/download/{filename}:
+    get:
+      summary: Download corrected CSV file
+      parameters:
+        - name: filename
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: CSV binary
+components:
+  schemas: {}

@@ -1,0 +1,10 @@
+{
+  "PROJECT_NAME": "BiasXplorer-Mini",
+  "EXECUTIVE_SUMMARY": "BiasXplorer-Mini is a developer-focused toolkit to detect and correct dataset bias (categorical imbalance) and skewness (continuous distributions) with a straightforward file-based workflow: Upload → Preview → Select → Preprocess → Detect → Fix → Visualize → Report.",
+  "TECH_STACK": "Backend: Python, Flask, pandas, scikit-learn, imbalanced-learn, plotly; Frontend: React + Vite, axios, react-plotly.js; Storage: local filesystem (uploads/, corrected/, reports/).",
+  "ARCHITECTURE": "Frontend SPA calls backend REST endpoints under /api/*. Backend uses Blueprints and a service layer (FileService, BiasDetectionService, BiasCorrectionService, SkewnessCorrectionService, VisualizationService). No DB; files stored on disk.",
+  "DATA_FLOW": "Upload creates original_ and working_ copies; preprocess modifies working_ in-place; bias fixes create fixing_ copies; reports are generated as PDFs embedding charts.",
+  "API_SUMMARY": "Key endpoints: POST /api/upload, /api/preview, /api/preprocess, /api/column-types, /api/features, /api/bias/detect, /api/bias/fix, /api/bias/visualize, /api/skewness/detect, /api/skewness/fix, /api/reports/generate. See docs/openapi.yaml for details.",
+  "RECOMMENDATIONS": "Add authentication, move file storage to object storage with metadata DB for multi-user use, add unit tests and CI, replace prints with structured logging, and use atomic file writes/locking to avoid race conditions.",
+  "CONTACT": "Project: BiasXplorer-Mini — see README.md for developer instructions."
+}

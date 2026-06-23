@@ -1,0 +1,316 @@
+{
+  "title": "BiasXplorer-Mini API Contracts (initial)",
+  "version": "0.1",
+  "baseUrl": "http://localhost:5000",
+  "endpoints": [
+    {
+      "path": "/api/upload",
+      "method": "POST",
+      "summary": "Upload dataset file (CSV/XLSX)",
+      "request": {
+        "contentType": "multipart/form-data",
+        "fields": {
+          "file": { "type": "file", "required": true }
+        }
+      },
+      "response": {
+        "200": {
+          "application/json": {
+            "original_file_path": "uploads/original_<filename>",
+            "working_file_path": "uploads/working_<filename>",
+            "file_path": "uploads/working_<filename>"
+          }
+        }
+      }
+    },
+    {
+      "path": "/api/preview",
+      "method": "POST",
+      "summary": "Return column names and first N preview rows",
+      "request": {
+        "contentType": "application/json",
+        "body": {
+          "type": "object",
+          "properties": {
+            "file_path": {
+              "type": "string",
+              "example": "uploads/working_dataset.csv"
+            },
+            "n_rows": { "type": "integer", "example": 10 }
+          },
+          "required": ["file_path"]
+        }
+      },
+      "response": {
+        "200": {
+          "application/json": {
+            "columns": ["col1", "col2"],
+            "preview": [{ "col1": "val", "col2": 123 }],
+            "missing_counts": { "col1": 2 }
+          }
+        }
+      }
+    },
+    {
+      "path": "/api/preprocess",
+      "method": "POST",
+      "summary": "Apply per-column missing-value strategies and save working file",
+      "request": {
+        "contentType": "application/json",
+        "body": {
+          "type": "object",
+          "properties": {
+            "file_path": { "type": "string" },
+            "strategies": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "column": { "type": "string" },
+                  "strategy": {
+                    "type": "string",
+                    "enum": ["keep", "remove", "mean", "median", "mode"]
+                  }
+                },
+                "required": ["column", "strategy"]
+              }
+            }
+          },
+          "required": ["file_path"]
+        }
+      },
+      "response": {
+        "200": {
+          "application/json": {
+            "cleaned_file_path": "uploads/working_dataset.csv",
+            "missing_values": {},
+            "dataset_shape": [100, 10]
+          }
+        }
+      }
+    },
+    {
+      "path": "/api/column-types",
+      "method": "POST",
+      "summary": "Persist column type classifications (categorical/continuous)",
+      "request": {
+        "contentType": "application/json",
+        "body": {
+          "file_path": { "type": "string" },
+          "categorical": { "type": "array", "items": { "type": "string" } },
+          "continuous": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "response": {
+        "200": { "application/json": { "message": "Column types saved" } }
+      }
+    },
+    {
+      "path": "/api/features",
+      "method": "POST",
+      "summary": "Persist selected features for analysis",
+      "request": {
+        "contentType": "application/json",
+        "body": {
+          "file_path": { "type": "string" },
+          "selected_features": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      },
+      "response": {
+        "200": {
+          "application/json": {
+            "message": "Features selected",
+            "selected_file_path": "uploads/selected_cleaned_<filename>.csv"
+          }
+        }
+      }
+    },
+    {
+      "path": "/api/bias/detect",
+      "method": "POST",
+      "summary": "Detect categorical imbalance for one or more columns",
+      "request": {
+        "contentType": "application/json",
+        "body": {
+          "file_path": { "type": "string" },
+          "categorical": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "response": {
+        "200": {
+          "application/json": {
+            "<column>": {
+              "<category>": 0.75,
+              "severity": "Severe",
+              "note": "..."
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/api/skewness/detect",
+      "method": "POST",
+      "summary": "Detect skewness for a continuous column",
+      "request": {
+        "contentType": "application/json",
+        "body": {
+          "filename": { "type": "string" },
+          "column": { "type": "string" }
+        }
+      },
+      "response": {
+        "200": {
+          "application/json": {
+            "skewness": 1.45,
+            "interpretation": "Right-skewed (positive)",
+            "recommended_method": "log"
+          }
+        }
+      }
+    },
+    {
+      "path": "/api/bias/fix",
+      "method": "POST",
+      "summary": "Apply categorical bias correction (oversample/undersample/smote/reweight)",
+      "request": {
+        "contentType": "application/json",
+        "body": {
+          "file_path": { "type": "string" },
+          "target_column": { "type": "string" },
+          "method": {
+            "type": "string",
+            "enum": ["oversample", "undersample", "smote", "reweight"]
+          },
+          "threshold": { "type": "number" },
+          "categorical_columns": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "is_first_fix": { "type": "boolean" }
+        },
+        "required": ["file_path", "target_column", "method"]
+      },
+      "response": {
+        "200": {
+          "application/json": {
+            "corrected_file_path": "corrected/corrected_<name>_<col>_<ts>.csv",
+            "before": { "A": 750, "B": 250 },
+            "after": { "A": 750, "B": 750 },
+            "method": "smote",
+            "class_weights": { "A": 1.0, "B": 3.0 }
+          }
+        }
+      }
+    },
+    {
+      "path": "/api/bias/visualize",
+      "method": "POST",
+      "summary": "Return Plotly JSON for before/after categorical charts",
+      "request": {
+        "contentType": "application/json",
+        "body": {
+          "before_path": { "type": "string" },
+          "after_path": { "type": "string" },
+          "target_column": { "type": "string" }
+        }
+      },
+      "response": {
+        "200": {
+          "application/json": {
+            "before_chart": "<plotly JSON>",
+            "after_chart": "<plotly JSON>"
+          }
+        }
+      }
+    },
+    {
+      "path": "/api/skewness/fix",
+      "method": "POST",
+      "summary": "Apply continuous transformations to reduce skewness",
+      "request": {
+        "contentType": "application/json",
+        "body": {
+          "filename": { "type": "string" },
+          "columns": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "response": {
+        "200": {
+          "application/json": {
+            "corrected_file_path": "corrected/corrected_skew_<ts>.csv",
+            "transformations_applied": { "age": "log" },
+            "before_skewness": { "age": 1.45 },
+            "after_skewness": { "age": 0.12 }
+          }
+        }
+      }
+    },
+    {
+      "path": "/api/skewness/visualize",
+      "method": "POST",
+      "summary": "Return Plotly JSON for continuous before/after charts",
+      "request": {
+        "contentType": "application/json",
+        "body": {
+          "before_path": { "type": "string" },
+          "after_path": { "type": "string" },
+          "columns": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "response": {
+        "200": {
+          "application/json": {
+            "charts": {
+              "age": {
+                "before_chart": "<plotly JSON>",
+                "after_chart": "<plotly JSON>",
+                "before_skewness": 1.45,
+                "after_skewness": 0.12
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "path": "/api/reports/generate",
+      "method": "POST",
+      "summary": "Compose PDF report embedding charts and summaries",
+      "request": {
+        "contentType": "application/json",
+        "body": {
+          "bias_summary": { "type": "object" },
+          "correction_summary": { "type": "object" },
+          "visualizations": { "type": "object" }
+        }
+      },
+      "response": {
+        "200": {
+          "application/json": { "report_path": "reports/report_<ts>.pdf" }
+        }
+      }
+    },
+    {
+      "path": "/api/corrected/download/{filename}",
+      "method": "GET",
+      "summary": "Download corrected CSV",
+      "parameters": [
+        {
+          "name": "filename",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string" }
+        }
+      ],
+      "response": {
+        "200": { "content": "text/csv or application/octet-stream" }
+      }
+    }
+  ],
+  "notes": "This is an initial, hand-curated contract derived from FRONTEND_BACKEND_API_MAPPING.md and backend routes. Some optional fields and exact error shapes are inferred and should be validated against runtime responses.",
+  "generated": "2026-01-29"
+}
